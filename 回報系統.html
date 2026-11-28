@@ -84,24 +84,27 @@
 
                     <!-- 門市重點作業勾選 -->
                     <div class="bg-white p-2.5 rounded-lg border border-emerald-200">
-                        <div class="text-xs font-bold text-emerald-950 mb-1.5">勾選門市重點作業：</div>
+                        <div class="text-xs font-bold text-emerald-950 mb-1.5">勾選門市重點作業（自動偵測回報情境）：</div>
                         <div id="gpsKeyTasksCheckboxes" class="grid grid-cols-2 gap-1.5 text-xs">
                             <label class="flex items-center gap-1.5 bg-emerald-50/70 hover:bg-emerald-100 px-2 py-1.5 rounded border border-emerald-200 cursor-pointer select-none">
-                                <input type="checkbox" name="gpsKeyTask" value="有黑箱上架" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                <input type="checkbox" name="gpsKeyTask" value="有黑箱上架" onchange="onGpsKeyTaskCheckboxChange()" class="rounded text-emerald-600 focus:ring-emerald-500">
                                 <span class="text-gray-800 font-medium">有黑箱上架</span>
                             </label>
                             <label class="flex items-center gap-1.5 bg-emerald-50/70 hover:bg-emerald-100 px-2 py-1.5 rounded border border-emerald-200 cursor-pointer select-none">
-                                <input type="checkbox" name="gpsKeyTask" value="有NDD包裹上架" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                <input type="checkbox" name="gpsKeyTask" value="有NDD包裹上架" onchange="onGpsKeyTaskCheckboxChange()" class="rounded text-emerald-600 focus:ring-emerald-500">
                                 <span class="text-gray-800 font-medium">有NDD包裹上架</span>
                             </label>
                             <label class="flex items-center gap-1.5 bg-emerald-50/70 hover:bg-emerald-100 px-2 py-1.5 rounded border border-emerald-200 cursor-pointer select-none">
-                                <input type="checkbox" name="gpsKeyTask" value="有NDD打包" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                <input type="checkbox" name="gpsKeyTask" value="有NDD打包" onchange="onGpsKeyTaskCheckboxChange()" class="rounded text-emerald-600 focus:ring-emerald-500">
                                 <span class="text-gray-800 font-medium">有NDD打包</span>
                             </label>
                             <label class="flex items-center gap-1.5 bg-emerald-50/70 hover:bg-emerald-100 px-2 py-1.5 rounded border border-emerald-200 cursor-pointer select-none">
-                                <input type="checkbox" name="gpsKeyTask" value="有FBS打包" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                <input type="checkbox" name="gpsKeyTask" value="有FBS打包" onchange="onGpsKeyTaskCheckboxChange()" class="rounded text-emerald-600 focus:ring-emerald-500">
                                 <span class="text-gray-800 font-medium">有FBS打包</span>
                             </label>
+                        </div>
+                        <div id="gpsFormAutoScenarioPreview" class="mt-2 text-[11px] text-emerald-900 bg-emerald-50 px-2 py-1.5 rounded border border-emerald-200 font-semibold">
+                            自動偵測情境：無符合組合
                         </div>
                     </div>
 
@@ -176,6 +179,15 @@
             <div id="storeGpsMemoryBanner" class="mb-3 p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex items-center justify-between gap-2">
                 <span id="storeGpsMemoryText" class="font-semibold leading-relaxed">📍 正在同步當前門市獨立回報狀態與暫存進度...</span>
                 <span id="storeSavedCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">0 門市已暫存</span>
+            </div>
+
+            <!-- 重點作業自動偵測提示橫幅 -->
+            <div id="autoKeyTaskDetectionBanner" class="hidden mb-3 p-2.5 rounded-lg bg-sky-50 border border-sky-300 text-sky-950 text-xs space-y-1">
+                <div class="font-bold flex items-center justify-between gap-2">
+                    <span id="autoKeyTaskDetectionTitle">⚡ 重點作業自動偵測</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-600 text-white font-bold">自動聯動</span>
+                </div>
+                <div id="autoKeyTaskDetectionDetail" class="font-medium leading-relaxed"></div>
             </div>
 
             <!-- 指定時段未回報警告橫幅 -->
@@ -437,10 +449,10 @@
 
         const LOCAL_LOCATIONS_KEY = 'shopee_store_locations_v1';
         const LOCAL_REGIONS_KEY = 'shopee_custom_regions_v1';
-        const LOCAL_REPORTED_KEY = 'shopee_reported_records_v2'; // 支援每間門市獨立回報紀錄
-        const LOCAL_STORE_DRAFTS_KEY = 'shopee_store_session_drafts_v1'; // 支援每間門市離開暫存 / 回來恢復進度
+        const LOCAL_REPORTED_KEY = 'shopee_reported_records_v2';
+        const LOCAL_STORE_DRAFTS_KEY = 'shopee_store_session_drafts_v1';
         const LOCAL_REALLOC_STORES_KEY = 'shopee_realloc_stores_v1';
-        const LOCAL_APPSHEET_BLACKBOX_KEY = 'shopee_appsheet_blackbox_v2'; // 支援每間門市獨立 AppSheet 回報紀錄
+        const LOCAL_APPSHEET_BLACKBOX_KEY = 'shopee_appsheet_blackbox_v2';
         const DEFAULT_REGIONS = ['愛國群組', '中洲群組', '新園群組'];
         const DEFAULT_BASE_STORES = [
             '潮州中洲', '潮州光華', '潮州大同', '潮州光春', '潮州愛國',
@@ -454,9 +466,9 @@
         let shortcuts = [];
         let STORE_LOCATIONS = { '愛國群組': [], '中洲群組': [], '新園群組': [] };
         let currentVisibleGroup = null;
-        let currentGpsMatchedStore = null; // 紀錄目前 GPS 實際偵測到所在 50m 內的門市名稱
-        let currentGpsMatchedStoreObj = null; // 紀錄目前 GPS 實際偵測到所在 50m 內的門市完整物件
-        let lastActiveStoreName = null; // 追蹤上一次操作/定位的門市名稱，供離開時自動暫存
+        let currentGpsMatchedStore = null;
+        let currentGpsMatchedStoreObj = null;
+        let lastActiveStoreName = null;
         let editShortcutId = null;
         let currentShift = 'other';
         let lastKnownCoords = null;
@@ -483,8 +495,8 @@
         const SCENARIO_RULE_DESCRIPTIONS = {
             '當日一般包裹進貨數量': '📦 情境規範（新園群組｜早、晚班時段）：請於當日一般包裹進貨後，拍照一般包裹並直接上傳群組（不建相簿），標記日期、門市、倉別與箱數/裸數。',
             'SCS,FBS黑箱': '📷 情境規範（早、晚班時段）：【到貨照片 & AppSheet 管制品回報】請確認並拍攝/檢附黑箱到貨照片，並點擊下方 AppSheet 管制品按鈕完成確認。',
-            'NDD,FBS離店打包': '⏰ 情境規範（晚班時段）：【兩家門市 20:00 前完成】19:00–20:00 未回報將啟動警告，完成回報後關閉。',
-            'NDD上架完成': '⏰ 情境規範（晚班時段）：【兩家門市 21:00 前完成】21:00 前未回報將啟動警告，完成回報後關閉。',
+            'NDD,FBS離店打包': '⏰ 情境規範（晚班時段）：【兩家門市 20:00 前完成】19:00–20:00 未回報將啟動警告，完成回報後關閉。（自動偵測：有NDD打包 + 有FBS打包）',
+            'NDD上架完成': '⏰ 情境規範（晚班時段）：【兩家門市 21:00 前完成】21:00 前未回報將啟動警告，完成回報後關閉。（自動偵測：有黑箱上架 + 有NDD包裹上架）',
             '早班NDD': '☀️ 情境規範（早班時段）：早班 NDD 作業回報項目，請依現場實際包裹與上架狀況回報。',
             '包裹重新分配': '📦 情境規範：【當前門市必要操作】僅於 GPS 定位在勾選操作門市範圍內時顯示並執行。',
             'PDA上架完成': '📋 情境規範（早、晚班時段）：【上架一般包裹至無櫃位或無滯留】若回報「無滯留」，系統將自動隱藏「滯留箱數回報」。',
@@ -579,6 +591,109 @@
 
         let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
 
+        /* ================= 重點作業自動偵測核心邏輯 ================= */
+        function detectAutoKeyTaskScenariosFromTasks(tasks) {
+            const validTasks = normalizeKeyTasks(tasks);
+            const hasBlackBoxAndNddShelf = validTasks.includes('有黑箱上架') && validTasks.includes('有NDD包裹上架');
+            const hasNddAndFbsPack = validTasks.includes('有NDD打包') && validTasks.includes('有FBS打包');
+
+            const detected = [];
+            if (hasBlackBoxAndNddShelf) {
+                detected.push('NDD上架完成');
+            }
+            if (hasNddAndFbsPack) {
+                detected.push('NDD,FBS離店打包');
+            }
+            return {
+                tasks: validTasks,
+                hasBlackBoxAndNddShelf,
+                hasNddAndFbsPack,
+                detectedScenarios: detected
+            };
+        }
+
+        function findStoreLocationObjectByName(storeName) {
+            const cleanTarget = normalizeStoreDisplayName(storeName);
+            if (!cleanTarget) return null;
+
+            if (currentGpsMatchedStoreObj && normalizeStoreDisplayName(currentGpsMatchedStoreObj.name) === cleanTarget) {
+                return currentGpsMatchedStoreObj;
+            }
+
+            const groupOrder = Array.from(new Set([...regions, ...Object.keys(STORE_LOCATIONS || {})]));
+            for (const grp of groupOrder) {
+                const found = (STORE_LOCATIONS[grp] || []).find(
+                    st => normalizeStoreDisplayName(st.name) === cleanTarget
+                );
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function getActiveStoreKeyTasks(storeName = null) {
+            const targetStore = normalizeStoreDisplayName(storeName || getCurrentActiveStoreName());
+            const storeObj = findStoreLocationObjectByName(targetStore);
+            if (storeObj) {
+                return normalizeKeyTasks(storeObj.keyTasks);
+            }
+            return [];
+        }
+
+        function getAutoDetectedScenariosForStore(storeName = null) {
+            const tasks = getActiveStoreKeyTasks(storeName);
+            return detectAutoKeyTaskScenariosFromTasks(tasks);
+        }
+
+        function onGpsKeyTaskCheckboxChange() {
+            const tasks = getSelectedGpsKeyTasks();
+            const info = detectAutoKeyTaskScenariosFromTasks(tasks);
+            const previewEl = document.getElementById('gpsFormAutoScenarioPreview');
+            if (!previewEl) return;
+
+            if (info.detectedScenarios.length === 0) {
+                previewEl.innerText = '自動偵測情境：無符合重點組合（勾選「有黑箱上架+有NDD包裹上架」帶出 NDD上架完成；勾選「有NDD打包+有FBS打包」帶出 NDD,FBS離店打包）';
+            } else {
+                previewEl.innerText = `⚡ 自動偵測情境：${info.detectedScenarios.join('、')}`;
+            }
+        }
+
+        function updateAutoKeyTaskDetectionBanner(filteredCategories = []) {
+            const banner = document.getElementById('autoKeyTaskDetectionBanner');
+            const titleEl = document.getElementById('autoKeyTaskDetectionTitle');
+            const detailEl = document.getElementById('autoKeyTaskDetectionDetail');
+            if (!banner || !titleEl || !detailEl) return;
+
+            const activeStore = getCurrentActiveStoreName();
+            const info = getAutoDetectedScenariosForStore(activeStore);
+            const availableTexts = new Set((filteredCategories || []).map(c => c.text));
+            const activeVisibleScenarios = info.detectedScenarios.filter(sc => availableTexts.has(sc));
+
+            if (info.tasks.length === 0 && activeVisibleScenarios.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            banner.classList.remove('hidden');
+            titleEl.innerText = `⚡ 「${activeStore}」重點作業自動偵測`;
+
+            const parts = [];
+            if (info.tasks.length > 0) {
+                parts.push(`已勾選重點作業：${info.tasks.join('、')}`);
+            } else {
+                parts.push('目前未勾選重點作業');
+            }
+
+            if (activeVisibleScenarios.length > 0) {
+                parts.push(`自動帶出回報情境：【${activeVisibleScenarios.join('】、【')}】`);
+            } else if (info.detectedScenarios.length > 0) {
+                parts.push(`符合組合（${info.detectedScenarios.join('、')}），依目前班別/條件自動隱藏中`);
+            } else {
+                parts.push('未達「NDD上架完成」或「NDD,FBS離店打包」自動帶出條件');
+            }
+
+            detailEl.innerText = parts.join(' ｜ ');
+        }
+
         /* ================= 2. 獨立門市 GPS 定位記憶與暫存進度管理 ================= */
         function getCurrentActiveStoreName() {
             const locSelect = document.getElementById('locationSelect');
@@ -606,7 +721,6 @@
             try {
                 localStorage.setItem(LOCAL_STORE_DRAFTS_KEY, JSON.stringify(storeSessionDrafts));
             } catch (e) {
-                // 若照片 DataURL 過大導致超出容量，保留表單進度並排除大圖再存一次
                 try {
                     const slimDrafts = {};
                     Object.keys(storeSessionDrafts).forEach(k => {
@@ -674,7 +788,6 @@
                 const sessionKey = getStoreSessionStorageKey(cleanStore);
                 const saved = storeSessionDrafts[sessionKey];
 
-                // 重置快取簽章以強制渲染當前門市獨立清單與進度
                 lastCategoriesSignature = '';
                 lastL2Signature = '';
                 lastL3Signature = '';
@@ -699,7 +812,7 @@
                         clearBlackBoxPhoto(true);
                     }
 
-                    renderCategories(saved.categoryId || '', true);
+                    renderCategories(saved.categoryId || null, true);
 
                     if (saved.categoryId) {
                         const l2Sel = document.getElementById('line2Select');
@@ -724,9 +837,11 @@
                 } else {
                     dynamicInputDrafts = { l2: {}, l3: {}, l4: {} };
                     clearBlackBoxPhoto(true);
-                    renderCategories('', true);
+                    renderCategories(null, true);
                     const resOut = document.getElementById('resultOutput');
-                    if (resOut) resOut.value = '';
+                    if (resOut && !document.getElementById('categorySelect').value) {
+                        resOut.value = '';
+                    }
                 }
 
                 lastActiveStoreName = cleanStore;
@@ -748,7 +863,6 @@
             const activeStore = getCurrentActiveStoreName();
             const prefix = `${getTodayDateKey()}__${currentShift}__`;
 
-            // 統計今日目前班別中有暫存或已回報紀錄的獨立門市數
             const activeStoreSet = new Set();
             Object.keys(storeSessionDrafts).forEach(k => {
                 if (k.startsWith(prefix) && storeSessionDrafts[k]?.storeName) {
@@ -1092,7 +1206,6 @@
             return `${y}-${m}-${d}`;
         }
 
-        // 每間門市獨立的回報狀態鍵值：日期__班別__門市名稱__情境名稱
         function getReportStatusKey(categoryText, shiftOverride = null, dateOverride = null, storeOverride = null) {
             const dateKey = dateOverride || getTodayDateKey();
             const shiftKey = shiftOverride || currentShift;
@@ -1138,7 +1251,7 @@
             if (catSelect) catSelect.value = '';
             document.getElementById('resultOutput').value = '';
 
-            renderCategories('', true);
+            renderCategories(null, true);
             updateAppsheetBlackBoxButtonUI();
             updateLiveResultPreview(true);
             updateStoreMemoryStatusUI();
@@ -1174,7 +1287,7 @@
             saveAppsheetBlackBoxRecords();
             updateAppsheetBlackBoxButtonUI();
             const currentCatId = document.getElementById('categorySelect').value;
-            renderCategories(currentCatId, true);
+            renderCategories(currentCatId || null, true);
             saveCurrentStoreSessionState(activeStore);
         }
 
@@ -1333,7 +1446,9 @@
             if (lastKnownCoords) {
                 checkLocation(lastKnownCoords.lat, lastKnownCoords.lng, prevLocationsSig !== nextLocationsSig);
             } else if (prevLocationsSig !== nextLocationsSig) {
+                lastCategoriesSignature = '';
                 renderCategories();
+                updateLiveResultPreview(true);
             }
         }
 
@@ -1351,7 +1466,7 @@
                     }
                 }
                 let changed = false;
-                DEFAULT_CONFIG.categories.forEach((defaultCat, idx) => {
+                DEFAULT_CONFIG.categories.forEach((defaultCat) => {
                     if (!incoming.categories.find(c => c.text === defaultCat.text)) {
                         const insertObj = { id: defaultCat.id, text: defaultCat.text };
                         if (defaultCat.text === '當日一般包裹進貨數量') {
@@ -1380,6 +1495,7 @@
                 } else if (prevConfigSig !== nextConfigSig) {
                     syncLocationSelectOptions();
                     renderReallocStoreCheckboxes();
+                    lastCategoriesSignature = '';
                     renderCategories();
                 }
             } else {
@@ -1390,6 +1506,7 @@
                 await supabaseClient.from('report_settings').upsert([{ id: 1, config_data: config }]);
                 syncLocationSelectOptions();
                 renderReallocStoreCheckboxes();
+                lastCategoriesSignature = '';
                 renderCategories();
             }
         }
@@ -1506,6 +1623,7 @@
             document.getElementById('gpsLocationSection').classList.toggle('hidden');
             syncAllRegionsFromData();
             renderGpsStoreList();
+            onGpsKeyTaskCheckboxChange();
         }
 
         function getSelectedGpsKeyTasks() {
@@ -1518,6 +1636,7 @@
             document.querySelectorAll('input[name="gpsKeyTask"]').forEach(el => {
                 el.checked = validTasks.includes(el.value);
             });
+            onGpsKeyTaskCheckboxChange();
         }
 
         function resetGpsLocationForm() {
@@ -1711,9 +1830,13 @@
 
             listEl.innerHTML = allItems.map(item => {
                 const tasks = normalizeKeyTasks(item.keyTasks);
+                const autoInfo = detectAutoKeyTaskScenariosFromTasks(tasks);
                 const taskBadges = tasks.length > 0
                     ? tasks.map(t => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">${escapeHtml(t)}</span>`).join('')
                     : `<span class="text-[10px] text-gray-400">未勾選重點作業</span>`;
+                const autoBadges = autoInfo.detectedScenarios.length > 0
+                    ? autoInfo.detectedScenarios.map(sc => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">⚡ ${escapeHtml(sc)}</span>`).join('')
+                    : '';
 
                 return `
                     <div class="bg-white p-2.5 rounded border border-gray-200 space-y-1.5">
@@ -1728,7 +1851,7 @@
                                 <button type="button" onclick="deleteStoreLocation('${escapeHtml(item.group_type)}', '${escapeHtml(item.name)}', ${item.id ? `'${item.id}'` : 'null'})" class="text-red-600 hover:bg-red-50 px-1.5 py-0.5 rounded text-xs transition">🗑️</button>
                             </div>
                         </div>
-                        <div class="flex flex-wrap gap-1">${taskBadges}</div>
+                        <div class="flex flex-wrap gap-1">${taskBadges}${autoBadges}</div>
                     </div>
                 `;
             }).join('');
@@ -1748,15 +1871,20 @@
             }
 
             const tasks = normalizeKeyTasks(currentGpsMatchedStoreObj.keyTasks);
+            const autoInfo = detectAutoKeyTaskScenariosFromTasks(tasks);
             banner.classList.remove('hidden');
             titleEl.innerText = `📌 ${currentGpsMatchedStoreObj.name} 重點作業項目`;
 
             if (tasks.length === 0) {
                 listEl.innerHTML = `<span class="text-xs text-emerald-800 bg-white px-2.5 py-1 rounded border border-emerald-200">此門市尚未勾選重點作業（可點右上「📍 GPS定位」編輯）</span>`;
             } else {
-                listEl.innerHTML = tasks.map(t =>
+                const taskChips = tasks.map(t =>
                     `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-600 text-white font-bold shadow-sm">✓ ${escapeHtml(t)}</span>`
-                ).join('');
+                );
+                const scenarioChips = autoInfo.detectedScenarios.map(sc =>
+                    `<span class="text-xs px-2.5 py-1 rounded-full bg-sky-600 text-white font-bold shadow-sm">⚡ 自動帶出：${escapeHtml(sc)}</span>`
+                );
+                listEl.innerHTML = [...taskChips, ...scenarioChips].join('');
             }
         }
 
@@ -1833,7 +1961,6 @@
             const tasksSig = matchedObj ? normalizeKeyTasks(matchedObj.keyTasks).join(',') : '';
             const nextGpsSig = `${newGroup || ''}__${closestStore || ''}__${tasksSig}`;
 
-            // 若所在群組、門市與重點作業未變，不重繪 DOM，避免畫面閃爍與輸入數量被清空
             if (!forceUpdate && nextGpsSig === lastGpsStateSignature) {
                 return;
             }
@@ -1842,7 +1969,6 @@
             const prevGpsStore = currentGpsMatchedStore;
             const storeChanged = closestStore !== prevGpsStore;
 
-            // 離開原門市或切換到另一間門市前，先將目前操作中門市的回報進度暫時儲存
             if (storeChanged) {
                 const storeToSave = prevGpsStore || lastActiveStoreName || getCurrentActiveStoreName();
                 if (storeToSave) {
@@ -1862,7 +1988,6 @@
                 gpsSpan.innerText = `📍 在 ${newGroup}（${closestStore}）範圍內`;
                 
                 syncLocationSelectOptions(closestStore);
-                // 再次回到門市定位時，自動讀取該門市獨立回報狀態與暫存進度繼續回報
                 restoreStoreSessionState(closestStore, 'gps_enter');
             } else {
                 gpsSpan.className = 'text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500';
@@ -1983,7 +2108,7 @@
 
         function escapeHtml(str) { return str ? str.replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag)) : ''; }
 
-        /* ================= 7. 回報情境、重新分配門市與多層級狀態管理 ================= */
+        /* ================= 7. 回報情境、重點作業自動帶出/隱藏與多層級狀態管理 ================= */
         function handleBlackBoxPhoto(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
@@ -2209,16 +2334,22 @@
             }
         }
 
+        /**
+         * 自動偵測重點作業與過濾情境清單：
+         * 1. 有黑箱上架 + 有NDD包裹上架 -> 帶出 [NDD上架完成]，無則自動隱藏
+         * 2. 有NDD打包 + 有FBS打包 -> 帶出 [NDD,FBS離店打包]，無則自動隱藏
+         */
         function getFilteredCategoriesList() {
             const currentLocation = document.getElementById('locationSelect').value;
             const dayOfWeek = new Date().getDay();
             const reallocStores = Array.isArray(config.reallocStores) ? config.reallocStores : ['潮州中洲', '潮州愛國'];
             const hideRetentionReport = isPdaNoRetentionReported(currentLocation);
             const isXinyuan = isXinyuanGroupContext(currentLocation);
+            const autoTaskInfo = getAutoDetectedScenariosForStore(currentLocation);
 
             updateReallocGpsNotice(currentLocation, reallocStores);
             
-            return config.categories.filter(c => {
+            const filtered = config.categories.filter(c => {
                 const t = c.text;
                 if (t === '當日一般包裹進貨數量') {
                     return isXinyuan && (currentShift === 'morning' || currentShift === 'evening');
@@ -2231,13 +2362,22 @@
                 if (t === '滯留箱數回報' && hideRetentionReport) {
                     return false;
                 }
+                // 重點作業自動偵測：有黑箱上架 + 有NDD包裹上架 -> [NDD上架完成]，無則自動隱藏
+                if (t === 'NDD上架完成') {
+                    return autoTaskInfo.hasBlackBoxAndNddShelf;
+                }
+                // 重點作業自動偵測：有NDD打包 + 有FBS打包 -> [NDD,FBS離店打包]，無則自動隱藏
+                if (t === 'NDD,FBS離店打包') {
+                    return autoTaskInfo.hasNddAndFbsPack;
+                }
                 const morningOnly = ['早班NDD', '自助機檢查', '逾期包裹-打包前', '逾期包裹相簿', '逾期包裹-PDA打包後'];
                 if (morningOnly.includes(t)) return currentShift === 'morning';
                 if (t === '每週五系統更新') return currentShift === 'morning' && dayOfWeek === 5;
-                const eveningOnly = ['NDD,FBS離店打包', 'NDD上架完成'];
-                if (eveningOnly.includes(t)) return currentShift === 'evening';
                 return true; 
             });
+
+            updateAutoKeyTaskDetectionBanner(filtered);
+            return filtered;
         }
 
         function refreshCategoryStatusesOnly() {
@@ -2261,8 +2401,9 @@
             const filteredCategories = getFilteredCategoriesList();
             const currentSelected = selectId !== null ? selectId : select.value;
             const activeStore = getCurrentActiveStoreName();
+            const autoTaskInfo = getAutoDetectedScenariosForStore(activeStore);
 
-            const nextCatSig = `${activeStore}__` + JSON.stringify(
+            const nextCatSig = `${activeStore}__${autoTaskInfo.detectedScenarios.join('+')}__` + JSON.stringify(
                 filteredCategories.map(c => ({
                     id: c.id,
                     text: c.text,
@@ -2270,7 +2411,6 @@
                 }))
             );
 
-            // 若情境清單與狀態完全未變，不重繪 <select> 與子層級，徹底避免閃爍與數量被清空
             if (!forceRebuild && nextCatSig === lastCategoriesSignature) {
                 if (currentSelected && filteredCategories.some(c => c.id === currentSelected) && select.value !== currentSelected) {
                     select.value = currentSelected;
@@ -2290,12 +2430,21 @@
             select.innerHTML = '<option value="" disabled selected>請選擇回報情境...</option>' + 
                 filteredCategories.map(c => {
                     const st = getCategoryVisualState(c.text, activeStore);
-                    return `<option value="${c.id}" data-raw="${escapeHtml(c.text)}">${escapeHtml(c.text)} [${st.label}]</option>`;
+                    const autoTag = autoTaskInfo.detectedScenarios.includes(c.text) ? ' ⚡自動帶出' : '';
+                    return `<option value="${c.id}" data-raw="${escapeHtml(c.text)}">${escapeHtml(c.text)}${autoTag} [${st.label}]</option>`;
                 }).join('');
-            
-            const targetSelected = (currentSelected && filteredCategories.some(c => c.id === currentSelected))
-                ? currentSelected
-                : '';
+
+            // 決定目標選取情境：優先保留仍存在的已選項目；若未選或已隱藏，且有自動偵測重點作業情境則自動帶出
+            let targetSelected = '';
+            if (currentSelected && filteredCategories.some(c => c.id === currentSelected)) {
+                targetSelected = currentSelected;
+            } else if (autoTaskInfo.detectedScenarios.length > 0) {
+                const matchedAutoCat = filteredCategories.find(c => autoTaskInfo.detectedScenarios.includes(c.text));
+                if (matchedAutoCat) {
+                    targetSelected = matchedAutoCat.id;
+                }
+            }
+
             select.value = targetSelected;
 
             const isSameCategory = prevSelected && prevSelected === targetSelected;
@@ -2454,7 +2603,6 @@
             const rawText = select.options[select.selectedIndex].getAttribute('data-raw') || '';
             const inputSig = `${select.value}__${rawText}`;
 
-            // 若目前該層級選項與輸入欄位結構相同，保留既有 DOM 與使用者輸入值，不重新覆蓋
             if (container.dataset.inputSig === inputSig && !isRestoringStoreSession) {
                 return;
             }
@@ -2589,7 +2737,6 @@
             const l3Text = formatDynamicLine('line3Select', 'l3');
             const l4Text = formatDynamicLine('line4Select', 'l4');
 
-            // 新園群組「當日一般包裹進貨數量」支援照片標記格式：【11/22 新園仙吉/南興/塩龍 南倉 12箱+2裸】
             if (catRawText === '當日一般包裹進貨數量') {
                 const detailParts = [l2Text, l3Text, l4Text].filter(Boolean);
                 const detailStr = detailParts.length > 0 ? ` ${detailParts.join(' ')}` : '';
@@ -2851,7 +2998,6 @@
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
         }
 
-        // 離開或切換分頁時自動暫存目前門市進度
         window.addEventListener('beforeunload', () => {
             saveCurrentStoreSessionState();
         });
@@ -2861,10 +3007,10 @@
             }
         });
 
-        // 初始化
         document.addEventListener('DOMContentLoaded', async () => {
             renderRegionSelects();
             syncLocationSelectOptions();
+            onGpsKeyTaskCheckboxChange();
             updateShiftStatus(); 
             setInterval(updateShiftStatus, 60000); 
             

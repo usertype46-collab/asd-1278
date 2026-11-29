@@ -163,7 +163,7 @@
             <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
                 <h2 class="text-md font-bold text-gray-800 flex items-center gap-1.5 flex-wrap">
                     <span>📝 狀態回報字串產生器</span>
-                    <span id="storeMemoryBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">🧠 獨立門市記憶中</span>
+                    <span id="storeMemoryBadge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">🧠 獨立門市記憶中</span>
                 </h2>
                 <div class="flex items-center gap-1.5 text-[11px] font-semibold flex-wrap">
                     <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">已回報</span>
@@ -175,13 +175,13 @@
                 </div>
             </div>
 
-            <!-- GPS 門市記憶讀取 / 暫存狀態提示橫幅 -->
-            <div id="storeGpsMemoryBanner" class="mb-3 p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex items-center justify-between gap-2">
+            <!-- GPS 門市記憶讀取 / 暫存狀態提示橫幅（已隱藏） -->
+            <div id="storeGpsMemoryBanner" class="hidden mb-3 p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex items-center justify-between gap-2">
                 <span id="storeGpsMemoryText" class="font-semibold leading-relaxed">📍 正在同步當前門市獨立回報狀態與暫存進度...</span>
                 <span id="storeSavedCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">0 門市已暫存</span>
             </div>
 
-            <!-- 重點作業自動偵測提示橫幅 -->
+            <!-- 重點作業自動偵測提示橫幅（已隱藏） -->
             <div id="autoKeyTaskDetectionBanner" class="hidden mb-3 p-2.5 rounded-lg bg-sky-50 border border-sky-300 text-sky-950 text-xs space-y-1">
                 <div class="font-bold flex items-center justify-between gap-2">
                     <span id="autoKeyTaskDetectionTitle">⚡ 重點作業自動偵測</span>
@@ -198,7 +198,7 @@
                 <ul id="unreportedWarningList" class="list-disc list-inside text-xs space-y-1 font-semibold"></ul>
             </div>
 
-            <!-- GPS 不在包裹重新分配操作門市之提示橫幅 -->
+            <!-- GPS 不在包裹重新分配操作門市之提示橫幅（已隱藏） -->
             <div id="reallocGpsNoticeBanner" class="hidden mb-4 p-3 rounded-lg bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-2">
                 <span>ℹ️</span>
                 <span id="reallocGpsNoticeText">目前 GPS 定位不在操作門市範圍內，當前門市無包裹重新分配操作。</span>
@@ -659,39 +659,8 @@
 
         function updateAutoKeyTaskDetectionBanner(filteredCategories = []) {
             const banner = document.getElementById('autoKeyTaskDetectionBanner');
-            const titleEl = document.getElementById('autoKeyTaskDetectionTitle');
-            const detailEl = document.getElementById('autoKeyTaskDetectionDetail');
-            if (!banner || !titleEl || !detailEl) return;
-
-            const activeStore = getCurrentActiveStoreName();
-            const info = getAutoDetectedScenariosForStore(activeStore);
-            const availableTexts = new Set((filteredCategories || []).map(c => c.text));
-            const activeVisibleScenarios = info.detectedScenarios.filter(sc => availableTexts.has(sc));
-
-            if (info.tasks.length === 0 && activeVisibleScenarios.length === 0) {
-                banner.classList.add('hidden');
-                return;
-            }
-
-            banner.classList.remove('hidden');
-            titleEl.innerText = `⚡ 「${activeStore}」重點作業自動偵測`;
-
-            const parts = [];
-            if (info.tasks.length > 0) {
-                parts.push(`已勾選重點作業：${info.tasks.join('、')}`);
-            } else {
-                parts.push('目前未勾選重點作業');
-            }
-
-            if (activeVisibleScenarios.length > 0) {
-                parts.push(`自動帶出回報情境：【${activeVisibleScenarios.join('】、【')}】`);
-            } else if (info.detectedScenarios.length > 0) {
-                parts.push(`符合組合（${info.detectedScenarios.join('、')}），依目前班別/條件自動隱藏中`);
-            } else {
-                parts.push('未達「NDD上架完成」或「NDD,FBS離店打包」自動帶出條件');
-            }
-
-            detailEl.innerText = parts.join(' ｜ ');
+            if (!banner) return;
+            banner.classList.add('hidden');
         }
 
         /* ================= 2. 獨立門市 GPS 定位記憶與暫存進度管理 ================= */
@@ -855,45 +824,9 @@
 
         function updateStoreMemoryStatusUI(triggerReason = '', hasRestoredDraft = false) {
             const banner = document.getElementById('storeGpsMemoryBanner');
-            const textEl = document.getElementById('storeGpsMemoryText');
-            const badgeEl = document.getElementById('storeSavedCountBadge');
             const headerBadge = document.getElementById('storeMemoryBadge');
-            if (!banner || !textEl || !badgeEl) return;
-
-            const activeStore = getCurrentActiveStoreName();
-            const prefix = `${getTodayDateKey()}__${currentShift}__`;
-
-            const activeStoreSet = new Set();
-            Object.keys(storeSessionDrafts).forEach(k => {
-                if (k.startsWith(prefix) && storeSessionDrafts[k]?.storeName) {
-                    activeStoreSet.add(storeSessionDrafts[k].storeName);
-                }
-            });
-            Object.keys(reportedRecords).forEach(k => {
-                if (k.startsWith(prefix)) {
-                    const parts = k.split('__');
-                    if (parts[2]) activeStoreSet.add(parts[2]);
-                }
-            });
-
-            badgeEl.innerText = `${activeStoreSet.size} 門市獨立記憶`;
-            if (headerBadge) {
-                headerBadge.innerText = `🧠 ${activeStore} 獨立記憶中`;
-            }
-
-            if (currentGpsMatchedStore) {
-                banner.className = 'mb-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center justify-between gap-2';
-                if (triggerReason === 'gps_enter' && hasRestoredDraft) {
-                    textEl.innerText = `📍 已回到「${currentGpsMatchedStore}」定位範圍，自動讀取先前暫存進度，請繼續完成回報！`;
-                } else if (hasRestoredDraft) {
-                    textEl.innerText = `📍 目前定位於「${currentGpsMatchedStore}」｜已讀取本店獨立回報狀態與暫存進度。`;
-                } else {
-                    textEl.innerText = `📍 目前定位於「${currentGpsMatchedStore}」｜已切換為本店獨立回報狀態（離開時自動暫存）。`;
-                }
-            } else {
-                banner.className = 'mb-3 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-center justify-between gap-2';
-                textEl.innerText = `⏸️ 已離開門市 GPS 定位範圍｜各門市回報進度已暫時儲存，目前檢視「${activeStore}」獨立狀態。`;
-            }
+            if (banner) banner.classList.add('hidden');
+            if (headerBadge) headerBadge.classList.add('hidden');
         }
 
         function saveDraftInputsFromDom() {
@@ -1991,7 +1924,7 @@
                 restoreStoreSessionState(closestStore, 'gps_enter');
             } else {
                 gpsSpan.className = 'text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500';
-                gpsSpan.innerText = `📍 未進入任何門市 50m 內（進度已暫存）`;
+                gpsSpan.innerText = `📍 未進入任何門市 50m 內`;
                 syncLocationSelectOptions();
                 lastCategoriesSignature = '';
                 renderCategories();
@@ -2318,20 +2251,7 @@
 
         function updateReallocGpsNotice(currentLocation, reallocStores) {
             const banner = document.getElementById('reallocGpsNoticeBanner');
-            const textEl = document.getElementById('reallocGpsNoticeText');
-            const isSelectedStoreRealloc = reallocStores.includes(currentLocation);
-            const isGpsAtReallocStore = Boolean(currentGpsMatchedStore && reallocStores.includes(currentGpsMatchedStore));
-
-            if (!isSelectedStoreRealloc || !isGpsAtReallocStore) {
-                banner.classList.remove('hidden');
-                if (!currentGpsMatchedStore) {
-                    textEl.innerText = `目前 GPS 定位未在操作門市（${reallocStores.join('、') || '未設定'}）範圍內，當前門市無包裹重新分配操作。`;
-                } else {
-                    textEl.innerText = `目前 GPS 定位位於「${currentGpsMatchedStore}」（非包裹重新分配操作門市），當前門市無包裹重新分配操作。`;
-                }
-            } else {
-                banner.classList.add('hidden');
-            }
+            if (banner) banner.classList.add('hidden');
         }
 
         /**
